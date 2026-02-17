@@ -81,22 +81,36 @@ def main():
     
     region = st.sidebar.selectbox("配信エリア", Config.REGIONS)
 
-    # --- タブの切り替えロジック (カスタム実装) ---
-    # st.tabs を使わず、ボタンでタブのように見せることでプログラムからの切り替えを可能にする
-    tab_list = ["📝 投稿作成", "🗄️ 運用ログ", "🔍 口コミ収集"]
+    # --- タブの切り替え (streamlit-option-menu) ---
+    from streamlit_option_menu import option_menu
     
-    # st.tabs の代わりにセッション状態に基づいたラジオボタンを「タブ」として配置
-    # (見た目をタブに近づけるために、horizontal=Trueにする)
-    selected_tab = st.radio(
-        "Navigation", 
-        tab_list, 
-        index=st.session_state.active_tab_index, 
-        horizontal=True, 
-        label_visibility="collapsed"
+    # アイコン: https://icons.getbootstrap.com/
+    
+    # プログラムからの遷移（ボタン押下等）を反映させるため、manual_select の代わりとして
+    # key を動的に変更する方法などが考えられるが、
+    # シンプルに default_index を session_state と同期させる
+    
+    selected_tab = option_menu(
+        menu_title=None,
+        options=["投稿作成", "運用ログ", "口コミ収集"],
+        icons=["pencil-square", "clock-history", "search"],
+        default_index=st.session_state.active_tab_index,
+        orientation="horizontal",
+        styles={
+            "container": {"padding": "0!important", "background-color": "#f8f9fa"},
+            "icon": {"color": "#ff4b4b", "font-size": "16px"}, 
+            "nav-link": {"font-size": "14px", "text-align": "center", "margin":"0px", "--hover-color": "#eee"},
+            "nav-link-selected": {"background-color": "#ff4b4b", "color": "white"},
+        }
     )
-    
-    # ラジオボタンが手動で押された場合にインデックスを更新
-    st.session_state.active_tab_index = tab_list.index(selected_tab)
+
+    # メニューの選択結果をインデックスに変換して同期
+    if selected_tab == "投稿作成":
+        st.session_state.active_tab_index = 0
+    elif selected_tab == "運用ログ":
+        st.session_state.active_tab_index = 1
+    elif selected_tab == "口コミ収集":
+        st.session_state.active_tab_index = 2
 
     st.divider()
 

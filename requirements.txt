@@ -6,3 +6,4 @@ requests
 pandas
 schedule
 tweepy
+streamlit-option-menu
