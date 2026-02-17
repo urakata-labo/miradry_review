@@ -76,23 +76,56 @@ def render_log_tab(db, actions):
 def render_collect_tab(db, coll, actions):
     """【口コミ収集】タブのUI描画"""
     st.subheader("🔍 Google Maps 口コミ収集")
-    kws = st.text_input("検索キーワード", value="ミラドライ 東京, ミラドライ 評判")
-    if st.button("収集実行"):
-        new = coll.collect_all([k.strip() for k in kws.split(",")])
-        count = db.save_raw_data(new)
-        st.success(f"{count}件を新規保存しました。")
+    
+    with st.expander("収集設定", expanded=False):
+        kws = st.text_input("検索キーワード", value="ミラドライ 東京, ミラドライ 評判")
+        if st.button("収集実行"):
+            with st.spinner("Google Mapsから収集中..."):
+                new = coll.collect_all([k.strip() for k in kws.split(",")])
+                count = db.save_raw_data(new)
+            st.success(f"{count}件を新規保存しました。")
 
     st.divider()
+    
+    st.subheader("未処理の口コミ一覧")
     raw_df = db.get_unprocessed_raw_data()
-    if raw_df.empty: return st.info("未処理ネタなし")
     
-    st.write(f"ストック数: {len(raw_df)} 件")
-    options = {row['id']: f"[{row['clinic_name']}] {row['content'][:30]}..." for _, row in raw_df.iterrows()}
-    sel_id = st.selectbox("ネタ選択", options.keys(), format_func=lambda x: options[x])
-    row = raw_df[raw_df['id'] == sel_id].iloc[0]
+    if raw_df.empty: 
+        return st.info("現在、未処理の口コミはありません。")
     
-    st.markdown(f"🏥 **{row['clinic_name']}** / [Map]({row['clinic_url']})")
-    st.text_area("本文確認", row['content'], height=150, disabled=True)
-    
-    # クリック時に作成タブへジャンプする設定
-    st.button("このネタで投稿作成を開始", on_click=actions.sync_to_editor, args=("", "", row['content'], row['id']), key="coll_sync")
+    st.caption(f"残り {len(raw_df)} 件")
+
+    # カード形式でループ表示
+    for i, row in raw_df.iterrows():
+        # st.container(border=True) はStreamlitのバージョンによっては未対応だが
+        # requirements.txtでバージョン指定していないため、安全策でmarkdownの枠線かdividerを使う
+        # ここでは視認性を高めるため、markdownでカード風デザインにする
+        
+        with st.container():
+            st.markdown(f"#### 🏥 {row['clinic_name']}")
+            st.caption(f"Source: {row['source']} | Date: {row['collected_at']}")
+            
+            # 本文の表示（長い場合は折りたたむか、スクロールなど）
+            st.info(row['content'])
+            
+            if row['clinic_url']:
+                st.markdown(f"🔗 [Google Mapsで見る]({row['clinic_url']})")
+            
+            c1, c2 = st.columns([1, 1])
+            with c1:
+                # 作成タブへ情報を送って遷移
+                st.button(
+                    "✍️ 記事にする", 
+                    key=f"use_{row['id']}", 
+                    type="primary",
+                    on_click=actions.sync_to_editor, 
+                    args=("", "", row['content'], row['id']),
+                    use_container_width=True
+                )
+            with c2:
+                # 却下ボタン（DBで処理済みにする）
+                if st.button("🗑️ 却下する", key=f"del_{row['id']}", use_container_width=True):
+                    db.mark_raw_data_as_processed(row['id'])
+                    st.rerun()
+            
+            st.divider()
