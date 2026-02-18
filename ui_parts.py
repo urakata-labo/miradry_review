@@ -78,7 +78,8 @@ def render_collect_tab(db, coll, actions):
     st.subheader("🔍 Google Maps 口コミ収集")
     
     with st.expander("収集設定", expanded=False):
-        kws = st.text_input("検索キーワード", value="ミラドライ 東京, ミラドライ 評判")
+        st.caption("※「ミラドライ」「わきが」などの重要ワードが含まれる口コミのみを抽出して保存します。")
+        kws = st.text_input("検索キーワード（クリニック名や地域名）", value="ミラドライ 東京, ミラドライ 評判")
         if st.button("収集実行"):
             with st.spinner("Google Mapsから収集中..."):
                 new = coll.collect_all([k.strip() for k in kws.split(",")])

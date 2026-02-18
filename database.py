@@ -76,6 +76,19 @@ class DatabaseManager:
             print(f"Error saving post: {e}")
             return None
 
+    def update_post_content(self, post_id, generated_text, generated_detail):
+        """生成されたテキストのみを更新する"""
+        try:
+            # 既存のステータスを変えずに更新する
+            self.client.table("posts").update({
+                "generated_text": generated_text,
+                "generated_detail": generated_detail
+            }).eq("id", post_id).execute()
+            return True
+        except Exception as e:
+            print(f"Error updating post content: {e}")
+            return False
+
     def load_all_posts_with_clinic(self):
         """
         Supabaseでの結合は少し複雑なため、
