@@ -43,7 +43,6 @@ def check_and_post():
             "※出典：Googleレビューより要約\n"
             "※効果や経過には個人差があります\n\n"
             "詳細クリニック名はLINEで個別回答中\n"
-            "https://lin.ee/VQKyxFJ\n"
             f"管理番号：{mgmt_code}"
         )
         thread_parts.append(fixed_reply)
