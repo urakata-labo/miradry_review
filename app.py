@@ -80,13 +80,15 @@ def main():
         from datetime import datetime
         ts = datetime.now().strftime("%H:%M:%S")
         st.session_state.event_logs.insert(0, f"[{ts}] {msg}")
-        if len(st.session_state.event_logs) > 8:
+        if len(st.session_state.event_logs) > 12:
             st.session_state.event_logs.pop()
 
-    # 実行開始ログ
-    if st.session_state.get("last_active_index") != st.session_state.active_tab_index:
-        log_event(f"🔄 遷移検知: {st.session_state.active_tab_index}")
-        st.session_state.last_active_index = st.session_state.active_tab_index
+    # --- 実行開始時の状態確認 ---
+    current_active = st.session_state.active_tab_index
+    is_locked = st.session_state.get("manual_tab_lock", False)
+    
+    if is_locked:
+        log_event(f"🔒 ロック中: 目標はTab {current_active}")
 
     # --- サイドバー ---
     st.sidebar.title("🤖 稼働状況")
@@ -97,31 +99,27 @@ def main():
     region = st.sidebar.selectbox("配信エリア", Config.REGIONS)
 
     st.sidebar.divider()
-    show_debug = st.sidebar.checkbox("🪲 デバッグログを表示", key="show_debug")
+    show_debug = st.sidebar.checkbox("🪲 デバッグログを表示", value=True, key="show_debug")
     if show_debug:
         st.sidebar.subheader("実行履歴(最新順)")
         for log in st.session_state.event_logs:
             st.sidebar.caption(log)
         st.sidebar.write("---")
         st.sidebar.json({
-            "active_tab": st.session_state.active_tab_index,
-            "id": st.session_state.editing_post_id
+            "active_tab": current_active,
+            "lock_status": is_locked
         })
 
     # --- タブの切り替え (streamlit-option-menu) ---
     from streamlit_option_menu import option_menu
     
-    # 描画直前のインデックスを記憶
-    pre_render_idx = st.session_state.active_tab_index
-
     selected_tab = option_menu(
         menu_title=None,
         options=["投稿作成", "運用ログ", "口コミ収集"],
         icons=["pencil-square", "clock-history", "search"],
-        default_index=pre_render_idx,
+        default_index=current_active,
         orientation="horizontal",
-        # keyを特定することで、プログラムからの変更時のみコンポーネントをリセット
-        key=f"tab_menu_{pre_render_idx}",
+        key=f"tab_v6_{current_active}", # インデックスと連動
         styles={
             "container": {"padding": "0!important", "background-color": "#f8f9fa"},
             "icon": {"color": "#ff4b4b", "font-size": "16px"}, 
@@ -134,19 +132,20 @@ def main():
     tab_map = {"投稿作成": 0, "運用ログ": 1, "口コミ収集": 2}
     menu_idx = tab_map.get(selected_tab, 0)
 
-    # 強固な同期ガード：
-    # ボタン押下等で既に active_tab_index が書き換わっている場合、
-    # メニュー部品が返す「古い値」は1回だけ無視して、プログラム側の指示を優先する
-    if st.session_state.active_tab_index != menu_idx:
-        # もし「描画直前」と「メニューの戻り値」が違う場合
-        # ユーザーが実際にメニューをクリックしたのか、あるいは単なるRerunによる不整合かを判定する
-        # ここでは「Keyの動的変更」により、プログラム遷移時はメニューが強制リセットされるため、
-        # 基本的に menu_idx は正しい値を返してくるはずだが、安全のためにログに残す。
-        if pre_render_idx == menu_idx:
-            # 変化なし
-            pass
+    # 同期とガードの実装：
+    if is_locked:
+        if menu_idx == current_active:
+            # メニューがようやく正しいインデックスを報告したので、ロック解除
+            st.session_state.manual_tab_lock = False
+            log_event("✅ ロック解除: メニューが目標に追従しました")
         else:
-            log_event(f"🖱️ メニュー操作: {selected_tab}")
+            # メニューがまだ古い値を返している場合は無視して強制維持
+            log_event(f"🛡️ 誤作動遮断: メニュー({menu_idx})を無視して目標({current_active})を維持")
+            # active_tab_index はそのまま
+    else:
+        # ロックがかかっていない時だけ、メニューによる変更を反映する
+        if current_active != menu_idx:
+            log_event(f"🖱️ メニューから切替: {selected_tab}")
             st.session_state.active_tab_index = menu_idx
 
     st.divider()

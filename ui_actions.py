@@ -36,6 +36,7 @@ class UIActions:
                 st.session_state.output_detail = self.ai.generate_post(input_text, "Long")
             else:
                 st.session_state.output_detail = ""
+            self._log("✅ AI生成完了")
 
     def sync_to_editor(self, text, detail="", original="", raw_id=None, post_id=None):
         self._log(f"📥 データ同期中 (Tab:0へ)")
@@ -45,6 +46,7 @@ class UIActions:
         st.session_state.source_raw_id = raw_id
         st.session_state.editing_post_id = post_id
         st.session_state.active_tab_index = 0
+        st.session_state.manual_tab_lock = True  # ロックをかける
 
     def save_as_draft(self, region):
         post_id = self.db.save_post(
