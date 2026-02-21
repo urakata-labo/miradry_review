@@ -7,8 +7,15 @@ class UIActions:
         self.ai = ai
         self.x = x
 
+    def _log(self, msg):
+        from datetime import datetime
+        if "event_logs" not in st.session_state: st.session_state.event_logs = []
+        ts = datetime.now().strftime("%H:%M:%S")
+        st.session_state.event_logs.insert(0, f"[{ts}] {msg}")
+
     def generate_contents(self):
         """AI生成。ミラドライ以外の口コミは警告を出して中断する"""
+        self._log("🔘 AI生成ボタン押下")
         input_text = st.session_state.input_area
         if not input_text: return
         
@@ -31,6 +38,7 @@ class UIActions:
                 st.session_state.output_detail = ""
 
     def sync_to_editor(self, text, detail="", original="", raw_id=None, post_id=None):
+        self._log(f"📥 データ同期中 (Tab:0へ)")
         st.session_state.output_area = text
         st.session_state.output_detail = detail
         st.session_state.input_area = original

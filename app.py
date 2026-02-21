@@ -72,30 +72,56 @@ def main():
     db, ai, x, coll = DatabaseManager(), AIService(), XService(), CollectorService()
     actions = UIActions(db, ai, x)
 
+    # --- 動作ログの記録用 ---
+    if "event_logs" not in st.session_state:
+        st.session_state.event_logs = []
+
+    def log_event(msg):
+        from datetime import datetime
+        ts = datetime.now().strftime("%H:%M:%S")
+        st.session_state.event_logs.insert(0, f"[{ts}] {msg}")
+        if len(st.session_state.event_logs) > 8:
+            st.session_state.event_logs.pop()
+
+    # 実行開始ログ
+    if st.session_state.get("last_active_index") != st.session_state.active_tab_index:
+        log_event(f"🔄 遷移検知: {st.session_state.active_tab_index}")
+        st.session_state.last_active_index = st.session_state.active_tab_index
+
     # --- サイドバー ---
     st.sidebar.title("🤖 稼働状況")
     all_p = db.load_all_posts_with_clinic()
     st.sidebar.metric("予約待ち", len(all_p[all_p['status'] == 'scheduled']))
     st.sidebar.metric("未処理ネタ", len(db.get_unprocessed_raw_data()))
-    st.sidebar.divider()
     
     region = st.sidebar.selectbox("配信エリア", Config.REGIONS)
+
+    st.sidebar.divider()
+    show_debug = st.sidebar.checkbox("🪲 デバッグログを表示", key="show_debug")
+    if show_debug:
+        st.sidebar.subheader("実行履歴(最新順)")
+        for log in st.session_state.event_logs:
+            st.sidebar.caption(log)
+        st.sidebar.write("---")
+        st.sidebar.json({
+            "active_tab": st.session_state.active_tab_index,
+            "id": st.session_state.editing_post_id
+        })
 
     # --- タブの切り替え (streamlit-option-menu) ---
     from streamlit_option_menu import option_menu
     
-    # アイコン: https://icons.getbootstrap.com/
-    
-    # プログラムからの遷移（ボタン押下等）を反映させるため、manual_select の代わりとして
-    # key を動的に変更する方法などが考えられるが、
-    # シンプルに default_index を session_state と同期させる
-    
+    # 描画直前のインデックスを記憶
+    pre_render_idx = st.session_state.active_tab_index
+
     selected_tab = option_menu(
         menu_title=None,
         options=["投稿作成", "運用ログ", "口コミ収集"],
         icons=["pencil-square", "clock-history", "search"],
-        default_index=st.session_state.active_tab_index,
+        default_index=pre_render_idx,
         orientation="horizontal",
+        # keyを特定することで、プログラムからの変更時のみコンポーネントをリセット
+        key=f"tab_menu_{pre_render_idx}",
         styles={
             "container": {"padding": "0!important", "background-color": "#f8f9fa"},
             "icon": {"color": "#ff4b4b", "font-size": "16px"}, 
@@ -104,13 +130,24 @@ def main():
         }
     )
 
-    # メニューの選択結果をインデックスに変換して同期
-    if selected_tab == "投稿作成":
-        st.session_state.active_tab_index = 0
-    elif selected_tab == "運用ログ":
-        st.session_state.active_tab_index = 1
-    elif selected_tab == "口コミ収集":
-        st.session_state.active_tab_index = 2
+    # メニューの戻り値を判定
+    tab_map = {"投稿作成": 0, "運用ログ": 1, "口コミ収集": 2}
+    menu_idx = tab_map.get(selected_tab, 0)
+
+    # 強固な同期ガード：
+    # ボタン押下等で既に active_tab_index が書き換わっている場合、
+    # メニュー部品が返す「古い値」は1回だけ無視して、プログラム側の指示を優先する
+    if st.session_state.active_tab_index != menu_idx:
+        # もし「描画直前」と「メニューの戻り値」が違う場合
+        # ユーザーが実際にメニューをクリックしたのか、あるいは単なるRerunによる不整合かを判定する
+        # ここでは「Keyの動的変更」により、プログラム遷移時はメニューが強制リセットされるため、
+        # 基本的に menu_idx は正しい値を返してくるはずだが、安全のためにログに残す。
+        if pre_render_idx == menu_idx:
+            # 変化なし
+            pass
+        else:
+            log_event(f"🖱️ メニュー操作: {selected_tab}")
+            st.session_state.active_tab_index = menu_idx
 
     st.divider()
 

@@ -32,7 +32,6 @@ def render_create_tab(actions, region):
             "※出典：Googleレビューより要約\n"
             "※効果や経過には個人差があります\n\n"
             "詳細クリニック名はLINEで個別回答中\n"
-            "https://lin.ee/VQKyxFJ\n"
             f"管理番号：{mgmt_label}"
         )
         st.text_area("固定リプライ内容", value=fixed_preview, height=130, disabled=True)
