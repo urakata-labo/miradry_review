@@ -37,6 +37,7 @@ class UIActions:
         st.session_state.source_raw_id = raw_id
         st.session_state.editing_post_id = post_id
         st.session_state.active_tab_index = 0
+        st.rerun()
 
     def save_as_draft(self, region):
         post_id = self.db.save_post(
