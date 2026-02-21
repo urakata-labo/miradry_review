@@ -96,7 +96,7 @@ def main():
         icons=["pencil-square", "clock-history", "search"],
         default_index=st.session_state.active_tab_index,
         orientation="horizontal",
-        key=f"menu_{st.session_state.active_tab_index}",  # keyを変えることで強制再描画
+        key="main_menu",  # 固定キーに戻し、状態更新を優先する
         styles={
             "container": {"padding": "0!important", "background-color": "#f8f9fa"},
             "icon": {"color": "#ff4b4b", "font-size": "16px"}, 
